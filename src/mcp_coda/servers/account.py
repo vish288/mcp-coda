@@ -16,12 +16,6 @@ from ._helpers import _get_client, _ok, _p, tool_result
 )
 @tool_result
 async def coda_whoami(ctx: Context) -> ToolResult:
-    """Get information about the current API token owner.
-
-    Returns the user's name, email, and token scopes. Use this to verify
-    that the API token is valid and has the expected permissions. If this
-    returns an error, the token is invalid or expired.
-    """
     return _ok(await _get_client(ctx).get("/whoami"))
 
 
