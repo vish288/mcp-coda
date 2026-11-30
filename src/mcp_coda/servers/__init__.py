@@ -11,6 +11,7 @@ from contextlib import asynccontextmanager
 from importlib.metadata import version
 from typing import Any
 
+import fastmcp
 from fastmcp import FastMCP
 from mcp.types import Icon
 from starlette.requests import Request
@@ -129,6 +130,11 @@ async def lifespan(server: FastMCP) -> AsyncIterator[dict[str, Any]]:
     finally:
         await client.close()
 
+
+# Tool/prompt/resource lists are fixed at startup and there are no resource subscriptions, so
+# do not advertise listChanged/subscribe or serve subscriptions/listen (fastmcp >= 4.2.5
+# enables it by default). Read during FastMCP(...) construction, so it must come first.
+fastmcp.settings.enable_subscriptions_listen = False
 
 mcp = FastMCP(
     name="Coda MCP Server",

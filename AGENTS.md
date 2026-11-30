@@ -10,6 +10,7 @@ mcp-coda runs on FastMCP. PyPI hosts it as the `mcp-coda` package. Install it wi
 - Built on FastMCP 4.x and the MCP Python SDK 2.x.
 - Transports: `stdio` (default) and `streamable-http` (recommended for remote). `sse` still works, but the 2026-07-28 spec deprecates it, so the server prints a warning.
 - Uses tools, resources, and prompts only. No Roots, Sampling, Logging, elicitation, or resource subscriptions, so the 2026-07-28 deprecations do not affect it.
+- Disables `subscriptions/listen` (`fastmcp.settings.enable_subscriptions_listen = False`, which fastmcp 4.2.5 turned on by default) and advertises `listChanged` and `resources.subscribe` as false, because the tool, prompt, and resource lists never change after startup.
 
 ## Observability
 

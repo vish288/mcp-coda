@@ -98,6 +98,24 @@ async def test_2026_07_28_mode(monkeypatch: pytest.MonkeyPatch) -> None:
             assert len(tools) == _decorators("tool")
 
 
+async def test_listen_disabled_capabilities_false(monkeypatch: pytest.MonkeyPatch) -> None:
+    """fastmcp >= 4.2.5 advertises listChanged/subscribe unless subscriptions/listen is off.
+
+    The lists never change after startup and nothing is subscribable, so a 2026-07-28 client
+    must see all of them false (the conformance suite's list-changed checks run only when true).
+    """
+    monkeypatch.setenv("CODA_API_TOKEN", "tok")
+    monkeypatch.setenv("CODA_BASE_URL", TEST_BASE_URL)
+    async with Client(mcp) as client:  # default "auto" probes server/discover (2026-07-28)
+        discovered = client.session.discover_result
+        assert discovered is not None
+        caps = discovered.capabilities
+        assert caps.prompts is not None and not caps.prompts.list_changed
+        assert caps.tools is not None and not caps.tools.list_changed
+        assert caps.resources is not None and not caps.resources.list_changed
+        assert not caps.resources.subscribe
+
+
 async def test_server_identity_and_cache_hints(live_client: Client) -> None:
     """serverInfo reports the installed package version and the website (#156); list
     results carry the 2026-07-28 cache hints ttlMs=300000 / cacheScope=private (#155).
