@@ -55,6 +55,16 @@ class _BearerTokenVerifier(TokenVerifier):
     envvar="MCP_TOOLSETS",
     help="Comma list of tool groups to expose (content, data, admin, analytics; default: all).",
 )
+@click.option(
+    "--tools",
+    envvar="MCP_TOOLS",
+    help="Comma list of tool names to expose, as in tools/list (default: all the toolsets allow).",
+)
+@click.option(
+    "--exclude-tools",
+    envvar="MCP_EXCLUDE_TOOLS",
+    help="Comma list of tool names to hide, as in tools/list; applied after --tools.",
+)
 @click.pass_context
 def main(
     ctx: click.Context,
@@ -64,6 +74,8 @@ def main(
     coda_token: str | None,
     read_only: bool,
     toolsets: str | None,
+    tools: str | None,
+    exclude_tools: str | None,
 ) -> None:
     """Run the Coda MCP server."""
     load_dotenv()
@@ -89,15 +101,28 @@ def main(
         click.echo(f"Error: {e}", err=True)
         ctx.exit(2)
 
-    # Validate --toolsets / MCP_TOOLSETS up front so an unknown group is one clear line and
-    # exit 2, not a traceback from inside the lifespan. --toolsets writes the env the lifespan
-    # reads. parse_toolsets raises UnknownToolsetError (a ValueError) on a bad name.
+    # Validate --toolsets / --tools / --exclude-tools (and their MCP_* envs) up front so an
+    # unknown group or tool name is one clear line and exit 2, not a traceback from inside the
+    # lifespan. The flags write the env the lifespan reads. parse_toolsets raises
+    # UnknownToolsetError and validate_tool_selection raises ToolSelectionError, both ValueError.
     if toolsets:
         os.environ["MCP_TOOLSETS"] = toolsets
-    from .servers import parse_toolsets
+    if tools:
+        os.environ["MCP_TOOLS"] = tools
+    if exclude_tools:
+        os.environ["MCP_EXCLUDE_TOOLS"] = exclude_tools
+    from .servers import mcp, parse_toolsets, validate_tool_selection
 
     try:
         parse_toolsets(os.getenv("MCP_TOOLSETS"))
+        if os.getenv("MCP_TOOLS") or os.getenv("MCP_EXCLUDE_TOOLS"):
+            validate_tool_selection(
+                asyncio.run(mcp.local_provider.list_tools()),
+                os.getenv("MCP_TOOLSETS"),
+                os.getenv("MCP_TOOLS"),
+                os.getenv("MCP_EXCLUDE_TOOLS"),
+                read_only=CodaConfig.from_env().read_only,
+            )
     except ValueError as e:
         click.echo(f"Error: {e}", err=True)
         ctx.exit(2)
@@ -106,8 +131,6 @@ def main(
         level=logging.INFO,
         format="%(name)s | %(message)s",
     )
-
-    from .servers import mcp
 
     bearer_token = os.getenv("CODA_HTTP_BEARER_TOKEN", "").strip()
 

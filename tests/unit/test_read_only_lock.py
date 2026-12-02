@@ -305,13 +305,14 @@ def test_locked_instructions_and_log(lock_mcp, caplog: pytest.LogCaptureFixture)
     assert any("LOCKED" in r.message and "MCP_READ_ONLY" in r.message for r in caplog.records)
 
 
-def test_lock_is_idempotent(lock_mcp) -> None:
-    """A re-entered lifespan (tests) must not stack transforms or re-append the suffix."""
+def test_lock_reappends_disable_but_not_the_suffix(lock_mcp) -> None:
+    """A re-entered lifespan re-appends the visibility ``disable`` (so it stays after the
+    allowlist the lifespan also re-applies) but must not re-append the instructions sentence."""
     server = lock_mcp(sources=["MCP_READ_ONLY"])
     tx_after_first = len(server._transforms)
     instructions_after_first = server.instructions
     lock_mcp(sources=["MCP_READ_ONLY"])
-    assert len(server._transforms) == tx_after_first
+    assert len(server._transforms) == tx_after_first + 1
     assert server.instructions == instructions_after_first
 
 

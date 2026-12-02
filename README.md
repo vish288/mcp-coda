@@ -126,6 +126,8 @@ Drop `MCP_READ_ONLY` to allow writes. On a shared or hosted server put it in the
 | `MCP_READ_ONLY` | No | `false` | Shared name across the mcp-* servers. Any value other than `false`/`0`/`no`/`off`/empty locks the server read-only: the 20 write tools and write-workflow prompts are not listed, and nothing can turn it back off at runtime |
 | `CODA_READ_ONLY` | No | `false` | Per-server alias for `MCP_READ_ONLY`; either one locks the server read-only. `--read-only` can only raise the lock |
 | `MCP_TOOLSETS` | No | all | Comma list of tool groups to expose (see Toolsets); unset or `all` lists every tool. `MCP_READ_ONLY` still applies after the selection |
+| `MCP_TOOLS` | No | - | Comma list of tool names to expose, as in `tools/list` (see Toolsets); applied after `MCP_TOOLSETS`. Unset lists every tool the toolsets allow |
+| `MCP_EXCLUDE_TOOLS` | No | - | Comma list of tool names to hide, as in `tools/list` (see Toolsets); applied after `MCP_TOOLSETS` and `MCP_TOOLS` |
 | `CODA_BASE_URL` | No | `https://coda.io/apis/v1` | API base URL |
 | `CODA_TIMEOUT` | No | `30` | Request timeout in seconds |
 | `CODA_HTTP_BEARER_TOKEN` | No | - | Required to bind an HTTP transport to a non-loopback host. Clients send `Authorization: Bearer <token>`. Minimum 16 characters |
@@ -150,6 +152,29 @@ ever removes more tools (the read-only column).
 ```bash
 MCP_TOOLSETS=content uvx mcp-coda       # docs + pages (plus the always-on account tools)
 uvx mcp-coda --toolsets data,analytics  # tables/rows/formulas/controls/automations + analytics
+```
+
+#### Individual tools
+
+For a finer cut, `MCP_TOOLS` (or `--tools`) keeps only the named tools and `MCP_EXCLUDE_TOOLS`
+(or `--exclude-tools`) hides the named ones. Both take comma-separated names exactly as they
+appear in `tools/list` (whitespace around a name is ignored; unset or empty means no filtering).
+The steps run in this order, each narrowing the last:
+
+1. the tools the `MCP_TOOLSETS` selection allows (all when unset);
+2. if `MCP_TOOLS` is set, only those names;
+3. minus every name in `MCP_EXCLUDE_TOOLS`;
+4. `MCP_READ_ONLY` then hides the write tools whatever the lists say.
+
+A valid name that an earlier step already removed has no effect and is not an error. An unknown
+name in either list, or a selection that leaves no tools, exits 2 with one line naming the
+problem.
+
+```bash
+# Content group without the delete button: 16 tools
+MCP_TOOLSETS=content MCP_EXCLUDE_TOOLS=coda_delete_doc uvx mcp-coda
+# Exactly two tools
+MCP_TOOLS=coda_list_docs,coda_get_doc uvx mcp-coda
 ```
 
 ### Supported Token Types

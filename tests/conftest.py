@@ -58,6 +58,14 @@ def _md(res: ToolResult) -> str:
     return res.content[0].text
 
 
+@pytest.fixture(autouse=True)
+def _no_ambient_tool_selection(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No ambient MCP_TOOLS / MCP_EXCLUDE_TOOLS: ``main()`` writes them to ``os.environ`` and
+    the real lifespan reads them, so a stray value would filter every later test's listing."""
+    monkeypatch.delenv("MCP_TOOLS", raising=False)
+    monkeypatch.delenv("MCP_EXCLUDE_TOOLS", raising=False)
+
+
 @pytest.fixture
 def config() -> CodaConfig:
     return CodaConfig(token=TEST_TOKEN, base_url=TEST_BASE_URL)

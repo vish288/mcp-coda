@@ -118,6 +118,7 @@ uvx mcp-coda --transport sse --host 127.0.0.1 --port 8000
 uvx mcp-coda --transport streamable-http --port 9000
 uvx mcp-coda --read-only                                  # CODA_API_TOKEN from env (--coda-token is deprecated, hidden, warns on stderr)
 uvx mcp-coda --toolsets content,data                      # shrink tools/list to named groups (MCP_TOOLSETS)
+uvx mcp-coda --tools coda_list_docs,coda_get_doc          # keep only these tools (MCP_TOOLS); --exclude-tools hides some (MCP_EXCLUDE_TOOLS)
 ```
 
 ## Tool inventory (54)
@@ -157,6 +158,19 @@ The map is `TOOLSET_GROUPS` (+ `CORE_TAGS`) in `servers/__init__.py`; `_apply_to
 lifespan before `_lock_read_only`. A test asserts every tool's one domain tag belongs to exactly
 one group or `core`.
 
+`MCP_TOOLS` / `--tools` (include) and `MCP_EXCLUDE_TOOLS` / `--exclude-tools` (exclude) filter by
+tool name, exactly as in `tools/list` (comma-separated, whitespace ignored, case-sensitive; unset
+or empty means no filtering). Order: the `MCP_TOOLSETS` allowlist, intersected with `MCP_TOOLS`
+(one `enable(tags=..., names=..., only=True)` carries both criteria), then `disable(names=...)` for
+`MCP_EXCLUDE_TOOLS`, then the read-only lock. All of it lives in `_apply_toolsets`.
+`validate_tool_selection` (CLI before `run_async`, and the lifespan) rejects an unknown name in
+either list and a selection that leaves no tool listed, counting the read-only lock; both exit 2
+(`ToolSelectionError`). A valid name already removed by the toolsets or read-only selection is
+not an error. With both variables unset the server is untouched. The lifespan re-applies the
+allowlist on every entry, so `_lock_read_only` appends its `disable(tags={"write"})` on every
+call too (only the instructions sentence is guarded against duplication); that keeps the lock
+after the allowlist when a test re-enters the lifespan on the same server object.
+
 ## Common workflows
 
 - **Table data**: `coda_list_docs` → `coda_list_tables` → `coda_list_columns` → `coda_list_rows` → `coda_insert_rows` / `coda_update_row`
@@ -173,6 +187,8 @@ one group or `core`.
 | `CODA_READ_ONLY` | No | `false` | Lock the server read-only: write tools and write-workflow prompts are not listed and are refused before any API call. Any value other than `false`/`0`/`no`/`off`/empty locks |
 | `MCP_READ_ONLY` | No | `false` | Shared alias for `CODA_READ_ONLY` across the mcp-* servers; either locking wins, any value other than `false`/`0`/`no`/`off`/empty locks, nothing lifts it at runtime, and `--read-only` can only raise the lock |
 | `MCP_TOOLSETS` | No | all | Comma list of tool groups (`content`, `data`, `admin`, `analytics`); unset or `all` lists every tool. `core` (account) is always included. Validated at startup (unknown name exits 2); `MCP_READ_ONLY` applies after the selection |
+| `MCP_TOOLS` | No | all | Comma list of tool names to keep, as in `tools/list`; narrows the `MCP_TOOLSETS` selection. Unknown name exits 2 |
+| `MCP_EXCLUDE_TOOLS` | No | none | Comma list of tool names to drop, applied after `MCP_TOOLSETS` and `MCP_TOOLS`. Unknown name, or a selection that leaves no tools, exits 2 |
 | `CODA_BASE_URL` | No | `https://coda.io/apis/v1` | API base URL (trailing slash stripped) |
 | `CODA_TIMEOUT` | No | `30` | HTTP timeout, seconds |
 | `CODA_HTTP_BEARER_TOKEN` | No | — | Bearer token (min 16 chars) required to bind an HTTP transport to a non-loopback host; clients send `Authorization: Bearer` |
