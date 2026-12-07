@@ -207,7 +207,7 @@ The token is read from `CODA_API_TOKEN`, then `CODA_TOKEN`, then `CODA_PAT` — 
 
 Releases run through GitHub Actions. Never bump versions or create tags by hand.
 
-The six workflows (`tests`, `lint`, `link-check`, `release`, `publish`, `reconcile`) are thin stubs
+The seven workflows (`tests`, `lint`, `link-check`, `release`, `publish`, `reconcile`, `scorecard`) are thin stubs
 that call reusable `workflow_call` workflows in [`vish288/.github`](https://github.com/vish288/.github),
 pinned by commit SHA with a `# vX.Y.Z` comment so Dependabot bumps them. The shared `scripts/ci/*.sh`
 and `scripts/derive_artifacts.py` live there too; this repo no longer carries its own copies. The stubs
